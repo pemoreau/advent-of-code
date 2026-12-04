@@ -63,7 +63,7 @@ func Part2(input string) int {
 								var p4 = p3.Add(game2d.Pos{-dx, -dy})
 								if grid.IsValidPos(p2) && grid.IsValidPos(p3) && grid.IsValidPos(p4) {
 									if grid.GetPos(p2) == '#' && grid.GetPos(p3) == '#' && grid.GetPos(p4) == '#' {
-										fmt.Printf("x=%d y=%d %c k=%d dx=%d dy=%d %v %v %v %v\n", i, j, grid.Get(i, j), k, dx, dy, p1, p2, p3, p4)
+										// fmt.Printf("x=%d y=%d %c k=%d dx=%d dy=%d %v %v %v %v\n", i, j, grid.Get(i, j), k, dx, dy, p1, p2, p3, p4)
 										res++
 										var minPos = minPos(p1, p2, p3, p4)
 										if dx > 0 {
@@ -93,5 +93,3 @@ func main() {
 	fmt.Println("part2: ", Part2(inputDay))
 	fmt.Println(time.Since(start))
 }
-
-// 968 too low

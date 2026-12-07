@@ -55,20 +55,6 @@ func nextMainDiag(current string, graph map[string]set.Set[string], explored set
 	return ""
 }
 
-// assign a postion to each element of main diag
-func markMainDiag(current string, positions map[string]game2d.Pos, graph map[string]set.Set[string], explored set.Set[string]) {
-	var pos = positions[current]
-	for {
-		current = nextMainDiag(current, graph, explored)
-		if current == "" {
-			break
-		}
-		pos.X += 1
-		pos.Y += 1
-		positions[current] = pos
-	}
-}
-
 type Graph map[string]set.Set[string]
 
 func readGraph(input string) Graph {
@@ -115,103 +101,88 @@ func Part1(input string) int {
 	return res
 }
 
-func closeToPosition(current string, graph map[string]set.Set[string], positions map[string]game2d.Pos) bool {
-	for e := range graph[current] {
-		if _, ok := positions[e]; ok {
-			return true
-		}
-	}
-	return false
-}
-
-func nextBorderDiag(current string, previous string, graph map[string]set.Set[string], positions map[string]game2d.Pos) string {
-	var nextBorder string
-	for e := range graph[current] {
-		if _, ok := positions[e]; !ok && e != previous {
-			nextBorder = e
-			break
-		}
-	}
-
-	for e := range graph[nextBorder] {
-		if _, ok := positions[e]; !ok && closeToPosition(e, graph, positions) {
-			return e
-		}
-	}
-	return ""
-}
-
 // dist from current
 func computeDist(current string, graph map[string]set.Set[string]) map[string]int {
 	var todo = []string{current}
 	var res = make(map[string]int)
+	var visited = set.NewSet[string]()
 	res[current] = 0
+	// fmt.Printf("computeDist current=%s\n", current)
 	for len(todo) > 0 {
 		var head = todo[0]
 		todo = todo[1:]
+		visited.Add(head)
 		for e := range graph[head] {
-			todo = append(todo, e)
-			res[e] = res[head] + 1
+			if !visited.Contains(e) {
+				visited.Add(e)
+				todo = append(todo, e)
+				res[e] = res[head] + 1
+				// fmt.Printf("dist %s=%d dist %s=%d\n", head, res[head], e, res[e])
+			}
 		}
 	}
 	return res
 }
 
-func Part2(input string) int {
+func Part2(input string) string {
 	var graph = readGraph(input)
-	var res int
 	var corners []string
 	for k, v := range graph {
 		if len(v) == 2 {
 			corners = append(corners, k)
 		}
 	}
+	var lenCote = int(math.Sqrt(float64(len(graph))))
+	for i := range 4 {
+		var corner = corners[i]
+		var distCorner = computeDist(corner, graph)
+		for j := range 4 {
+			var otherCorner string
+			if distCorner[corners[j]] == lenCote-1 {
+				otherCorner = corners[j]
+			} else {
+				continue
+			}
+			var distOtherCorner = computeDist(otherCorner, graph)
+			// fmt.Printf("start=%s dist=%v\n", corner, distCorner)
+			// fmt.Printf("start=%s dist=%v\n", otherCorner, distOtherCorner)
+			// compute position of each element
+			var positions = make(map[string]game2d.Pos)
+			for e := range graph {
+				var d1 = distCorner[e]
+				var d2 = distOtherCorner[e]
+				// d1+d2 = lenCote-1 + 2*Y
+				// d1 = X+Y
+				var Y = (d1 + d2 - (lenCote - 1)) / 2
+				var X = d1 - Y
+				positions[e] = game2d.Pos{X, Y}
+				// fmt.Printf("e=%s d1=%d d2=%d L=%d => X=%d Y=%d\n", e, d1, d2, lenCote, positions[e].X, positions[e].Y)
+			}
+			var pos1 = game2d.Pos{47, 30}
+			var pos2 = game2d.Pos{29, 59}
+			var pos3 = game2d.Pos{56, 35}
+			// var pos1 = game2d.Pos{11, 20}
+			// var pos2 = game2d.Pos{10, 22}
+			// var pos3 = game2d.Pos{12, 20}
 
-	// mark main diag
-	var positions = make(map[string]game2d.Pos)
-	var current = corners[0]
-	positions[current] = game2d.Pos{0, 0}
-	var explored = set.NewSet[string]()
-	explored.Add(current)
-	markMainDiag(current, positions, graph, explored)
+			var dp12 = pos1.Sub(pos2)
+			var dp13 = pos1.Sub(pos3)
+			var dp23 = pos2.Sub(pos3)
+			// fmt.Printf("*** 1-2=%v 1-3=%v 2-3=%v\n", dp12, dp13, dp23)
+			// var search = "7"
+			var search = "2026"
 
-	var next = graph[current].Values()
-	var e1 = next[0]
-	var e2 = next[1]
-	var todo = []string{e1, e2}
-	positions[e1] = positions[current].E()
-	positions[e2] = positions[current].S()
-	for len(todo) > 0 {
-		var head = todo[0]
-		var posHead = positions[head]
-		fmt.Printf("explore: %s pos=%v\n", head, posHead)
-		todo = todo[1:]
-		var explored = set.NewSet[string]()
-		for k := range positions {
-			explored.Add(k)
-		}
-		markMainDiag(head, positions, graph, explored)
-		fmt.Println("explore diag", head, positions[head])
-		fmt.Println(positions)
-		var first = true
-		for v := range graph[head] {
-			// fmt.Printf("search add todo: %s\n", v)
-			if _, ok := positions[v]; !ok {
-				if first {
-					first = false
-					positions[v] = posHead.S()
-				} else {
-					positions[v] = posHead.E()
-				}
-				// fmt.Printf("posHead=%v pos=%v\n", posHead, positions[v])
-				todo = append(todo, v)
+			var d12 = positions["1"].Sub(positions["2"])
+			var d13 = positions["1"].Sub(positions["3"])
+			var d23 = positions["2"].Sub(positions["3"])
+			// fmt.Printf("*** 1-2=%v 1-3=%v 2-3=%v\n", d12, d13, d23)
+			if d12 == dp12 && d13 == dp13 && d23 == dp23 {
+				var pos = positions[search].Sub(positions["1"]).Add(pos1)
+				return fmt.Sprintf("%d,%d", pos.X, pos.Y)
 			}
 		}
 	}
-
-	fmt.Println(positions)
-
-	return res
+	return "not found"
 }
 
 func main() {
@@ -222,7 +193,6 @@ func main() {
 	fmt.Println(time.Since(start))
 
 	start = time.Now()
-	fmt.Println("part2: ", Part2(inputTest))
-	// fmt.Println("part2: ", Part2(inputDay))
+	fmt.Println("part2: ", Part2(inputDay))
 	fmt.Println(time.Since(start))
 }

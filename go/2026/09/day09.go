@@ -8,7 +8,6 @@ import (
 
 	"github.com/pemoreau/advent-of-code/go/utils"
 	"github.com/pemoreau/advent-of-code/go/utils/game2d"
-	"github.com/pemoreau/advent-of-code/go/utils/set"
 )
 
 //go:embed sample.txt
@@ -155,93 +154,76 @@ func Part1(input string) int {
 	return count(complete(grid))
 }
 
-func hamilton(grid *game2d.GridChar) bool {
-	var todo []game2d.Pos
-	var cpt int
-
-	for p, v := range grid.All() {
-		if v != '#' {
-			cpt++
-			if len(todo) == 0 {
-				todo = append(todo, p)
-			}
-		}
+func next(grid *game2d.GridChar, p game2d.Pos) (game2d.Pos, bool) {
+	N, _ := grid.GetPos(p.N())
+	S, _ := grid.GetPos(p.S())
+	E, _ := grid.GetPos(p.E())
+	W, _ := grid.GetPos(p.W())
+	v, _ := grid.GetPos(p)
+	switch {
+	case v == '-' && E == '.':
+		return p.E(), true
+	case v == '-' && W == '.':
+		return p.W(), true
+	case v == '|' && N == '.':
+		return p.N(), true
+	case v == '|' && S == '.':
+		return p.S(), true
+	case v == 'F' && S == '.':
+		return p.S(), true
+	case v == 'F' && E == '.':
+		return p.E(), true
+	case v == '7' && S == '.':
+		return p.S(), true
+	case v == '7' && W == '.':
+		return p.W(), true
+	case v == 'J' && N == '.':
+		return p.N(), true
+	case v == 'J' && W == '.':
+		return p.W(), true
+	case v == 'L' && N == '.':
+		return p.N(), true
+	case v == 'L' && E == '.':
+		return p.E(), true
 	}
-
-	var visited = set.NewSet[game2d.Pos]()
-	for len(todo) > 0 {
-		var head = todo[0]
-		todo = todo[1:]
-		visited.Add(head)
-		v, _ := grid.GetPos(head)
-		var next []game2d.Pos = nil
-		switch v {
-		case '-':
-			next = append(next, head.E(), head.W())
-		case '|':
-			next = append(next, head.N(), head.S())
-		case 'F':
-			next = append(next, head.S(), head.E())
-		case '7':
-			next = append(next, head.W(), head.S())
-		case 'J':
-			next = append(next, head.N(), head.W())
-		case 'L':
-			next = append(next, head.N(), head.E())
-		}
-		for _, p := range next {
-			if !visited.Contains(p) {
-				todo = append(todo, p)
-			}
-		}
-	}
-	//fmt.Printf("cpt=%d #visited=%d\n", cpt, len(visited))
-	return len(visited) == cpt
+	return p, false
 }
 
-func search(grid *game2d.GridChar, todo []game2d.Pos) (*game2d.GridChar, bool) {
-	//fmt.Printf("search #todo=%v\n", len(todo))
-	if len(todo) == 0 {
-		return grid, hamilton(grid)
+func search(grid *game2d.GridChar, trace []game2d.Pos, cpt int) (*game2d.GridChar, bool) {
+	fmt.Printf("search trace=%v len=%d cpt=%d\n", trace, len(trace), cpt)
+	if len(trace) == cpt {
+		return grid, true
 	}
 
 	// search for empy connectable slot
-	var head game2d.Pos
-	for len(todo) > 0 {
-		head = todo[0]
-		todo = todo[1:]
-		var v, n, s, e, w uint8
-		v, _ = grid.GetPos(head)
-		n, _ = grid.GetPos(head.N())
-		s, _ = grid.GetPos(head.S())
-		e, _ = grid.GetPos(head.E())
-		w, _ = grid.GetPos(head.W())
-		if v == '.' && (wireN(n) || wireS(s) || wireE(e) || wireW(w)) {
-			break
-		}
+	var last = trace[len(trace)-1]
+	var nextPos, ok = next(grid, last)
+	fmt.Printf("last=%v next=%v ok=%v\n", last, nextPos, ok)
+	if !ok {
+		return grid, false
 	}
 
 	for _, c := range "F7LJ|-" {
-		//fmt.Printf("try %c at %v\n", c, head)
-		if !compatible(grid, head, uint8(c)) {
-			continue
-		}
-		grid.SetPos(head, uint8(c))
-		//game2d.DisplayMap(grid, '.')
-		var newGrid = complete(grid)
-		//fmt.Println("complete")
-		//game2d.DisplayMap(newGrid, '.')
-
-		var newTodo []game2d.Pos
-		for _, p := range todo {
-			if v, _ := newGrid.GetPos(p); v == '.' {
-				newTodo = append(newTodo, p)
+		if v, _ := grid.GetPos(nextPos); v != '.' && v != '#' {
+			if v != uint8(c) {
+				continue
 			}
 		}
-		//	fmt.Printf("newTodo=%v\n", newTodo)
-
-		if g, ok := search(newGrid, newTodo); ok {
+		fmt.Printf("try %c at %v\n", c, nextPos)
+		if !compatible(grid, nextPos, uint8(c)) {
+			continue
+		}
+		grid.SetPos(nextPos, uint8(c))
+		trace = append(trace, nextPos)
+		game2d.DisplayMap(grid, '.')
+		//var newGrid = complete(grid)
+		//fmt.Println("complete")
+		//game2d.DisplayMap(newGrid, '.')
+		var newGrid = grid
+		if g, ok := search(newGrid, trace, cpt); ok {
 			return g, ok
+		} else {
+			trace = trace[:len(trace)-1]
 		}
 	}
 	return grid, false
@@ -261,13 +243,22 @@ func Part2(input string) int {
 	//game2d.DisplayMap(grid, '.')
 
 	grid = complete(grid)
-	var todo []game2d.Pos
-	for p, v := range grid.All() {
-		if v == '.' {
-			todo = append(todo, p)
+
+	var pos game2d.Pos
+	var cpt int
+	for _, v := range grid.All() {
+		if v != '#' {
+			cpt++
 		}
 	}
-	g, _ := search(grid, todo)
+	for x := xmin; x <= xmax; x++ {
+		pos = game2d.Pos{x, 0}
+		v, _ := grid.GetPos(pos)
+		if v != '#' && v != '.' {
+			break
+		}
+	}
+	g, _ := search(grid, []game2d.Pos{pos}, cpt)
 	return count(g)
 
 }
@@ -280,6 +271,6 @@ func main() {
 	fmt.Println(time.Since(start))
 
 	start = time.Now()
-	fmt.Println("part2: ", Part2(inputDay))
+	fmt.Println("part2: ", Part2(inputTest))
 	fmt.Println(time.Since(start))
 }

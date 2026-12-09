@@ -8,6 +8,7 @@ import (
 
 	"github.com/pemoreau/advent-of-code/go/utils"
 	"github.com/pemoreau/advent-of-code/go/utils/game2d"
+	"github.com/pemoreau/advent-of-code/go/utils/set"
 )
 
 //go:embed sample.txt
@@ -74,17 +75,17 @@ func compatible(grid *game2d.GridChar, p game2d.Pos, c uint8) bool {
 	w, _ = grid.GetPos(p.W())
 	switch c {
 	case '|':
-		return !blockerS(s) && !blockerN(n)
+		return !blockerS(s) && !blockerN(n) && !wireE(e) && !wireW(w)
 	case '-':
-		return !blockerW(w) && !blockerE(e)
+		return !blockerW(w) && !blockerE(e) && !wireN(n) && !wireS(s)
 	case 'F':
-		return !blockerS(s) && !blockerE(e)
+		return !blockerS(s) && !blockerE(e) && !wireN(n) && !wireW(w)
 	case '7':
-		return !blockerW(w) && !blockerS(s)
+		return !blockerW(w) && !blockerS(s) && !wireN(n) && !wireE(e)
 	case 'L':
-		return !blockerN(n) && !blockerE(e)
+		return !blockerN(n) && !blockerE(e) && !wireS(s) && !wireW(w)
 	case 'J':
-		return !blockerW(w) && !blockerN(n)
+		return !blockerW(w) && !blockerN(n) && !wireE(e) && !wireS(s)
 	}
 	return false
 }
@@ -154,31 +155,90 @@ func Part1(input string) int {
 	return count(complete(grid))
 }
 
-func search(grid *game2d.GridChar, todo []game2d.Pos) (*game2d.GridChar, bool) {
-	fmt.Printf("search todo=%v\n", todo)
-	if len(todo) == 0 {
-		return grid, true
+func hamilton(grid *game2d.GridChar) bool {
+	var todo []game2d.Pos
+	var cpt int
+
+	for p, v := range grid.All() {
+		if v != '#' {
+			cpt++
+			if len(todo) == 0 {
+				todo = append(todo, p)
+			}
+		}
 	}
 
-	var head = todo[0]
-	todo = todo[1:]
+	var visited = set.NewSet[game2d.Pos]()
+	for len(todo) > 0 {
+		var head = todo[0]
+		todo = todo[1:]
+		visited.Add(head)
+		v, _ := grid.GetPos(head)
+		var next []game2d.Pos = nil
+		switch v {
+		case '-':
+			next = append(next, head.E(), head.W())
+		case '|':
+			next = append(next, head.N(), head.S())
+		case 'F':
+			next = append(next, head.S(), head.E())
+		case '7':
+			next = append(next, head.W(), head.S())
+		case 'J':
+			next = append(next, head.N(), head.W())
+		case 'L':
+			next = append(next, head.N(), head.E())
+		}
+		for _, p := range next {
+			if !visited.Contains(p) {
+				todo = append(todo, p)
+			}
+		}
+	}
+	//fmt.Printf("cpt=%d #visited=%d\n", cpt, len(visited))
+	return len(visited) == cpt
+}
+
+func search(grid *game2d.GridChar, todo []game2d.Pos) (*game2d.GridChar, bool) {
+	//fmt.Printf("search #todo=%v\n", len(todo))
+	if len(todo) == 0 {
+		return grid, hamilton(grid)
+	}
+
+	// search for empy connectable slot
+	var head game2d.Pos
+	for len(todo) > 0 {
+		head = todo[0]
+		todo = todo[1:]
+		var v, n, s, e, w uint8
+		v, _ = grid.GetPos(head)
+		n, _ = grid.GetPos(head.N())
+		s, _ = grid.GetPos(head.S())
+		e, _ = grid.GetPos(head.E())
+		w, _ = grid.GetPos(head.W())
+		if v == '.' && (wireN(n) || wireS(s) || wireE(e) || wireW(w)) {
+			break
+		}
+	}
 
 	for _, c := range "F7LJ|-" {
-		fmt.Printf("try %c at %v\n", c, head)
+		//fmt.Printf("try %c at %v\n", c, head)
 		if !compatible(grid, head, uint8(c)) {
 			continue
 		}
 		grid.SetPos(head, uint8(c))
-		game2d.DisplayMap(grid, '.')
+		//game2d.DisplayMap(grid, '.')
 		var newGrid = complete(grid)
-		// game2d.DisplayMap(newGrid, '.')
+		//fmt.Println("complete")
+		//game2d.DisplayMap(newGrid, '.')
 
 		var newTodo []game2d.Pos
 		for _, p := range todo {
-			if v, _ := newGrid.GetPos(p); v != '.' {
+			if v, _ := newGrid.GetPos(p); v == '.' {
 				newTodo = append(newTodo, p)
 			}
 		}
+		//	fmt.Printf("newTodo=%v\n", newTodo)
 
 		if g, ok := search(newGrid, newTodo); ok {
 			return g, ok
@@ -198,7 +258,7 @@ func Part2(input string) int {
 		grid.Set(xmin-1, y, '#')
 		grid.Set(xmax+1, y, '#')
 	}
-	game2d.DisplayMap(grid, '.')
+	//game2d.DisplayMap(grid, '.')
 
 	grid = complete(grid)
 	var todo []game2d.Pos
@@ -220,6 +280,6 @@ func main() {
 	fmt.Println(time.Since(start))
 
 	start = time.Now()
-	fmt.Println("part2: ", Part2(inputTest))
+	fmt.Println("part2: ", Part2(inputDay))
 	fmt.Println(time.Since(start))
 }

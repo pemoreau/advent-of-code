@@ -23,7 +23,6 @@ func neighbors(p game2d.Pos, grid *game2d.GridChar) []game2d.Pos {
 			result = append(result, neighbors4[i])
 		}
 	}
-	// fmt.Printf("neighbors %v -> %v\n")
 	return result
 }
 
@@ -36,35 +35,28 @@ func Part1(input string) int {
 		var grid = game2d.BuildGridCharFromString(part)
 		grids = append(grids, grid)
 		var xmin, xmax, ymin, ymax = grid.GetBounds()
-		game2d.DisplayMap(grid, '.')
-		fmt.Println(xmin, xmax, ymin, ymax)
+		//game2d.DisplayMap(grid, '.')
 		var start, goal []game2d.Pos
 		for x := xmin; x <= xmax; x++ {
 			var y = ymin + 1
 			if v, _ := grid.Get(x, y); v == '@' {
-				fmt.Printf("v=%c pos=%d,%d\n", v, x, y)
 				start = append(start, game2d.Pos{x, y})
 			}
 			y = ymax - 1
 			if v, _ := grid.Get(x, y); v == 'S' {
-				fmt.Printf("v=%c pos=%d,%d\n", v, x, y)
 				goal = append(goal, game2d.Pos{x, y})
 			}
 		}
 		var sum int
 		for i := 0; i < len(start); i++ {
-			fmt.Printf("start=%v goal=%v\n", start[i], goal[i])
 			from := start[i]
 			to := goal[i]
 			neighborsF := func(s game2d.Pos) []game2d.Pos { return neighbors(s, grid) }
 			costF := func(from, to game2d.Pos) int { return 1 }
 			goalF := func(s game2d.Pos) bool { return s == to }
-			// _, cost := utils.Astar[game2d.Pos](from, goalF, neighborsF, costF, heuristicF)
 			_, cost := utils.Dijkstra[game2d.Pos](from, goalF, neighborsF, costF)
-			fmt.Printf("cost = %d\n", cost)
 			sum += cost
 		}
-		fmt.Printf("sum = %d\n", sum)
 		res *= sum
 	}
 
@@ -96,7 +88,6 @@ func distToGoal(start, goal State, grid *game2d.GridChar) map[game2d.Pos]int {
 				todo = append(todo, e)
 				res[e] = 1 + res[head]
 				visited.Add(e)
-				fmt.Printf("add %v to todo (%d) dist=%d\n", e, len(todo), 1+res[head])
 			}
 		}
 	}
@@ -146,7 +137,6 @@ func neighborsState(state State, grid *game2d.GridChar) []State {
 			result = append(result, s)
 		}
 	}
-	// fmt.Printf("neighbors %v -> %v\n", state, result)
 	return result
 }
 
@@ -159,19 +149,15 @@ func Part2(input string) int {
 		var grid = game2d.BuildGridCharFromString(part)
 		grids = append(grids, grid)
 		var xmin, xmax, ymin, ymax = grid.GetBounds()
-		game2d.DisplayMap(grid, '.')
-		fmt.Println(xmin, xmax, ymin, ymax)
 		var start, goal State
 		var i int
 		for x := xmin; x <= xmax; x++ {
 			var y = ymin + 1
 			if v, _ := grid.Get(x, y); v == '@' {
-				fmt.Printf("v=%c pos=%d,%d\n", v, x, y)
 				start.positions[i] = game2d.Pos{x, y}
 			}
 			y = ymax - 1
 			if v, _ := grid.Get(x, y); v == 'S' {
-				fmt.Printf("v=%c pos=%d,%d\n", v, x, y)
 				goal.positions[i] = game2d.Pos{x, y}
 				i++
 			}
@@ -180,7 +166,6 @@ func Part2(input string) int {
 		goal.len = i
 
 		var distMap = distToGoal(start, goal, grid)
-		fmt.Printf("start=%v goal=%v\n", start, goal)
 		from := start
 		to := goal
 		neighborsF := func(s State) []State { return neighborsState(s, grid) }
@@ -194,8 +179,6 @@ func Part2(input string) int {
 			return res
 		}
 		_, cost := utils.Astar[State](from, goalF, neighborsF, costF, heuristicF)
-		// _, cost := utils.Dijkstra[State](from, goalF, neighborsF, costF)
-		fmt.Printf("cost = %d\n", cost)
 		res *= cost
 
 	}

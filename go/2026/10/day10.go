@@ -8,6 +8,7 @@ import (
 
 	"github.com/pemoreau/advent-of-code/go/utils"
 	"github.com/pemoreau/advent-of-code/go/utils/game2d"
+	"github.com/pemoreau/advent-of-code/go/utils/set"
 )
 
 //go:embed sample.txt
@@ -75,8 +76,31 @@ type State struct {
 	positions [12]game2d.Pos
 }
 
-func previousState(state State, grid *game2d.GridChar) []State {
-
+func distToGoal(start, goal State, grid *game2d.GridChar) map[game2d.Pos]int {
+	var res = make(map[game2d.Pos]int)
+	var visited = set.NewSet[game2d.Pos]()
+	for i := range goal.len {
+		var todo = []game2d.Pos{goal.positions[i]}
+		res[goal.positions[i]] = 0
+		visited.Add(goal.positions[i])
+		for len(todo) > 0 {
+			var head = todo[0]
+			todo = todo[1:]
+			for _, e := range neighbors(head, grid) {
+				if visited.Contains(e) {
+					continue
+				}
+				if v, ok := grid.GetPos(e); ok && v == '#' {
+					continue
+				}
+				todo = append(todo, e)
+				res[e] = 1 + res[head]
+				visited.Add(e)
+				fmt.Printf("add %v to todo (%d) dist=%d\n", e, len(todo), 1+res[head])
+			}
+		}
+	}
+	return res
 }
 
 func neighborsState(state State, grid *game2d.GridChar) []State {
@@ -155,13 +179,20 @@ func Part2(input string) int {
 		start.len = i
 		goal.len = i
 
+		var distMap = distToGoal(start, goal, grid)
 		fmt.Printf("start=%v goal=%v\n", start, goal)
 		from := start
 		to := goal
 		neighborsF := func(s State) []State { return neighborsState(s, grid) }
 		costF := func(from, to State) int { return 1 }
 		goalF := func(s State) bool { return s == to }
-		heuristicF := func(s State) int { return 0 }
+		heuristicF := func(s State) int {
+			var res = 0
+			for i := range from.len {
+				res = max(res, distMap[s.positions[i]])
+			}
+			return res
+		}
 		_, cost := utils.Astar[State](from, goalF, neighborsF, costF, heuristicF)
 		// _, cost := utils.Dijkstra[State](from, goalF, neighborsF, costF)
 		fmt.Printf("cost = %d\n", cost)

@@ -13,7 +13,7 @@ func TestPart(t *testing.T) {
 		{Func: Part2, Input: sample, Expected: 11424},
 		//
 		{Func: Part1, Input: utils.Input(), Expected: 33525596160},
-		// {Func: Part2, Input: utils.Input(), Expected: 0},
+		{Func: Part2, Input: utils.Input(), Expected: 620928000},
 	}
 	utils.TestPart(t, tests)
 }

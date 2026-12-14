@@ -154,76 +154,106 @@ func Part1(input string) int {
 	return count(complete(grid))
 }
 
-func next(grid *game2d.GridChar, p game2d.Pos) (game2d.Pos, bool) {
-	N, _ := grid.GetPos(p.N())
-	S, _ := grid.GetPos(p.S())
-	E, _ := grid.GetPos(p.E())
-	W, _ := grid.GetPos(p.W())
+const (
+	N = 1
+	S = 2
+	E = 3
+	W = 4
+)
+
+// entering dir -> exiting dir
+func next(grid *game2d.GridChar, p game2d.Pos, dir int) (game2d.Pos, int, bool) {
 	v, _ := grid.GetPos(p)
 	switch {
-	case v == '-' && E == '.':
-		return p.E(), true
-	case v == '-' && W == '.':
-		return p.W(), true
-	case v == '|' && N == '.':
-		return p.N(), true
-	case v == '|' && S == '.':
-		return p.S(), true
-	case v == 'F' && S == '.':
-		return p.S(), true
-	case v == 'F' && E == '.':
-		return p.E(), true
-	case v == '7' && S == '.':
-		return p.S(), true
-	case v == '7' && W == '.':
-		return p.W(), true
-	case v == 'J' && N == '.':
-		return p.N(), true
-	case v == 'J' && W == '.':
-		return p.W(), true
-	case v == 'L' && N == '.':
-		return p.N(), true
-	case v == 'L' && E == '.':
-		return p.E(), true
+	case v == '-' && E == dir:
+		return p.E(), E, true
+	case v == '-' && W == dir:
+		return p.W(), W, true
+	case v == '|' && N == dir:
+		return p.N(), N, true
+	case v == '|' && S == dir:
+		return p.S(), S, true
+	case v == 'F' && W == dir:
+		return p.S(), S, true
+	case v == 'F' && N == dir:
+		return p.E(), E, true
+	case v == '7' && E == dir:
+		return p.S(), S, true
+	case v == '7' && N == dir:
+		return p.W(), W, true
+	case v == 'J' && E == dir:
+		return p.N(), N, true
+	case v == 'J' && S == dir:
+		return p.W(), W, true
+	case v == 'L' && W == dir:
+		return p.N(), N, true
+	case v == 'L' && S == dir:
+		return p.E(), E, true
 	}
-	return p, false
+	return p, N, false
 }
 
-func search(grid *game2d.GridChar, trace []game2d.Pos, cpt int) (*game2d.GridChar, bool) {
-	fmt.Printf("search trace=%v len=%d cpt=%d\n", trace, len(trace), cpt)
+// go as far as possible
+func follow(grid *game2d.GridChar, p game2d.Pos, dir int) (game2d.Pos, int, bool) {
+	v, _ := grid.GetPos(p)
+	if v == '.' {
+		return p, dir, true
+	}
+	if v == '#' {
+		return p, dir, false
+	}
+	p, dir, _ = next(grid, p, dir)
+	if p.X == 0 && p.Y == 0 {
+		// loop
+		return p, dir, true
+	}
+	return follow(grid, p, dir)
+}
+
+type State struct {
+	dir int
+	pos game2d.Pos
+}
+
+func search(grid *game2d.GridChar, trace []State, cpt int) (*game2d.GridChar, bool) {
+	//fmt.Printf("search trace=%v len=%d cpt=%d\n", trace, len(trace), cpt)
 	if len(trace) == cpt {
 		return grid, true
 	}
 
 	// search for empy connectable slot
 	var last = trace[len(trace)-1]
-	var nextPos, ok = next(grid, last)
-	fmt.Printf("last=%v next=%v ok=%v\n", last, nextPos, ok)
-	if !ok {
+	var nextPos, nextDir, ok = follow(grid, last.pos, last.dir)
+
+	if nextPos.X == 0 && nextPos.Y == 0 {
+		if len(trace) == cpt {
+			return grid, true
+		}
 		return grid, false
 	}
 
-	for _, c := range "F7LJ|-" {
-		if v, _ := grid.GetPos(nextPos); v != '.' && v != '#' {
-			if v != uint8(c) {
-				continue
-			}
-		}
-		fmt.Printf("try %c at %v\n", c, nextPos)
+	if !ok {
+		return grid, false
+	}
+	cgrid := complete(grid)
+	var choice = "F7LJ|-"
+	if v, ok := cgrid.GetPos(nextPos); ok && v != '.' {
+		choice = string(v)
+	}
+	for _, c := range choice {
+		//fmt.Printf("try %c at %v\n", c, nextPos)
 		if !compatible(grid, nextPos, uint8(c)) {
 			continue
 		}
 		grid.SetPos(nextPos, uint8(c))
-		trace = append(trace, nextPos)
-		game2d.DisplayMap(grid, '.')
-		//var newGrid = complete(grid)
-		//fmt.Println("complete")
-		//game2d.DisplayMap(newGrid, '.')
+		trace = append(trace, State{nextDir, nextPos})
+		//game2d.DisplayMap(grid, '.')
 		var newGrid = grid
 		if g, ok := search(newGrid, trace, cpt); ok {
 			return g, ok
 		} else {
 			trace = trace[:len(trace)-1]
+			grid.SetPos(nextPos, '.')
 		}
 	}
 	return grid, false
@@ -244,21 +274,15 @@ func Part2(input string) int {
 
 	grid = complete(grid)
 
-	var pos game2d.Pos
-	var cpt int
+	var cpt = 1
 	for _, v := range grid.All() {
-		if v != '#' {
+		if v == '.' {
 			cpt++
 		}
 	}
-	for x := xmin; x <= xmax; x++ {
-		pos = game2d.Pos{x, 0}
-		v, _ := grid.GetPos(pos)
-		if v != '#' && v != '.' {
-			break
-		}
-	}
-	g, _ := search(grid, []game2d.Pos{pos}, cpt)
+
+	var start = State{N, game2d.Pos{0, 0}} // F in corner
+	g, _ := search(grid, []State{start}, cpt)
 	return count(g)
 
 }
@@ -271,6 +295,6 @@ func main() {
 	fmt.Println(time.Since(start))
 
 	start = time.Now()
-	fmt.Println("part2: ", Part2(inputTest))
+	fmt.Println("part2: ", Part2(inputDay))
 	fmt.Println(time.Since(start))
 }
